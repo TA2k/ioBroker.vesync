@@ -545,6 +545,9 @@ class Vesync extends utils.Adapter {
               },
               { command: 'setLightSwitch', name: 'Light On/Off' },
               { command: 'quitSyncFinish', name: 'Quit Sync Finish Mode' },
+              { command: 'pauseCook', name: 'Pause cooking (dual air fryer chamber: 1, 2 or 4 = both)', type: 'number', def: 1, role: 'level' },
+              { command: 'resumeCook', name: 'Resume cooking (dual air fryer chamber: 1, 2 or 4 = both)', type: 'number', def: 1, role: 'level' },
+              { command: 'endCookChamber', name: 'End cooking (dual air fryer chamber: 1, 2 or 4 = both)', type: 'number', def: 1, role: 'level' },
               {
                 command: 'startStepCook',
                 name: 'Start Step/Program Cooking (Oven)',
@@ -1128,6 +1131,19 @@ class Vesync extends utils.Adapter {
           if (command === 'quitSyncFinish' || command === 'skipStep') {
             data = {};
           }
+          // Dual chamber air fryers (e.g. CAF-DC111S): pause/resume/end a single chamber or both (4)
+          const chamberCommands = { pauseCook: 'pauseWork', resumeCook: 'resumeWork', endCookChamber: 'endCook' };
+          let subDevicePayload = {};
+          if (chamberCommands[command]) {
+            const chamber = Number(state.val);
+            if (![1, 2, 4].includes(chamber)) {
+              this.log.error(`${command}: invalid chamber ${state.val}, use 1, 2 or 4 (both)`);
+              return;
+            }
+            data = { chamber: chamber };
+            command = chamberCommands[command];
+            subDevicePayload = { subDeviceNo: 0, subDeviceType: '' };
+          }
           if (command === 'setTempUnit') {
             data = { unit: state.val };
           }
@@ -1309,6 +1325,7 @@ class Vesync extends utils.Adapter {
                 data: data,
                 source: 'APP',
                 method: command,
+                ...subDevicePayload,
               },
               appVersion: VESYNC_APP_VERSION_FULL,
               deviceRegion: 'EU',
